@@ -101,7 +101,7 @@
                         <label for="loginUsername" class="block text-sm font-medium text-stone-700 mb-1.5">Felhasználónév</label>
                         <div class="relative">
                             <i data-lucide="user" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="loginUsername" required placeholder="Felhasználónév"
+                            <input type="text" id="loginUsername" required placeholder="pl. admin"
                                 class="w-full pl-10 pr-4 py-2.5 bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 focus:border-amber-700 outline-none transition">
                         </div>
                     </div>
@@ -125,7 +125,7 @@
                         Bejelentkezés
                     </button>
                 </form>
-                </div>
+
             </div>
         </div>
     </div>
@@ -555,6 +555,14 @@
         // UI elemek gyorselérése
         const el = (id) => document.getElementById(id);
 
+        // Biztonságos eseménykezelő hozzáadás (létezés-ellenőrzéssel)
+        const on = (id, event, handler) => {
+            const target = typeof id === 'string' ? el(id) : id;
+            if (target) {
+                target.addEventListener(event, handler);
+            }
+        };
+
         // Értesítés megjelenítése (Toast)
         function showToast(message, type = 'success') {
             const container = el('toastContainer');
@@ -690,9 +698,9 @@
 
             // Admin gombok láthatósága
             const isAdmin = currentUser.role === 'admin';
-            el('navAdmin').classList.toggle('hidden', !isAdmin);
-            el('navAdminMobile').classList.toggle('hidden', !isAdmin);
-            el('filterOwner').classList.toggle('hidden', !isAdmin);
+            el('navAdmin')?.classList.toggle('hidden', !isAdmin);
+            el('navAdminMobile')?.classList.toggle('hidden', !isAdmin);
+            el('filterOwner')?.classList.toggle('hidden', !isAdmin);
 
             switchView('books');
             renderBooks();
@@ -700,47 +708,42 @@
             showToast(`Üdvözöllek, ${currentUser.name}!`);
         }
 
-        // Kijelentkezés
-        el('logoutBtn').addEventListener('click', () => {
-            currentUser = null;
-            el('loginForm').reset();
-            el('mainApp').classList.add('hidden');
-            el('loginScreen').classList.remove('hidden');
-            showToast('Sikeresen kijelentkeztél.');
-        });
-
         // Nézetváltás (Könyveim / Admin Panel)
         function switchView(view) {
             const isBooks = view === 'books';
-            el('booksView').classList.toggle('hidden', !isBooks);
-            el('adminView').classList.toggle('hidden', isBooks);
+            el('booksView')?.classList.toggle('hidden', !isBooks);
+            el('adminView')?.classList.toggle('hidden', isBooks);
 
             // Asztali navigáció stílus
-            el('navBooks').className = isBooks
-                ? 'nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2'
-                : 'nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2';
-            el('navAdmin').className = (currentUser?.role === 'admin' ? '' : 'hidden ') + (!isBooks
-                ? 'nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2'
-                : 'nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2');
+            if (el('navBooks')) {
+                el('navBooks').className = isBooks
+                    ? 'nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2'
+                    : 'nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2';
+            }
+            if (el('navAdmin')) {
+                el('navAdmin').className = (currentUser?.role === 'admin' ? '' : 'hidden ') + (!isBooks
+                    ? 'nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2'
+                    : 'nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2');
+            }
 
             // Mobil navigáció stílus
-            el('navBooksMobile').className = isBooks
-                ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5'
-                : 'flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5';
-            el('navAdminMobile').className = (currentUser?.role === 'admin' ? '' : 'hidden ') + (!isBooks
-                ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5'
-                : 'flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5');
+            if (el('navBooksMobile')) {
+                el('navBooksMobile').className = isBooks
+                    ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5'
+                    : 'flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5';
+            }
+            if (el('navAdminMobile')) {
+                el('navAdminMobile').className = (currentUser?.role === 'admin' ? '' : 'hidden ') + (!isBooks
+                    ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5'
+                    : 'flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5');
+            }
         }
-
-        el('navBooks').addEventListener('click', () => switchView('books'));
-        el('navAdmin').addEventListener('click', () => switchView('admin'));
-        el('navBooksMobile').addEventListener('click', () => switchView('books'));
-        el('navAdminMobile').addEventListener('click', () => switchView('admin'));
 
         // Csillag értékelés kezelése a modálban
         function setStarRating(val) {
             const num = Number(val) || 0;
-            el('bookRating').value = num;
+            const ratingInput = el('bookRating');
+            if (ratingInput) ratingInput.value = num;
             document.querySelectorAll('#starRatingInput .star-btn').forEach(btn => {
                 const bVal = Number(btn.dataset.val);
                 if (bVal <= num) {
@@ -751,121 +754,56 @@
                     btn.classList.remove('text-amber-500');
                 }
             });
-            el('ratingText').textContent = num > 0 ? `${num} / 5 csillag` : 'Nincs értékelve';
+            const ratingText = el('ratingText');
+            if (ratingText) {
+                ratingText.textContent = num > 0 ? `${num} / 5 csillag` : 'Nincs értékelve';
+            }
         }
-
-        document.querySelectorAll('#starRatingInput .star-btn').forEach(btn => {
-            btn.addEventListener('click', () => setStarRating(btn.dataset.val));
-        });
 
         // Könyv modál megnyitása (új vagy szerkesztés)
         function openBookModal(book = null) {
-            el('bookForm').reset();
+            el('bookForm')?.reset();
             if (book) {
-                el('bookModalTitle').textContent = 'Könyv szerkesztése';
-                el('bookId').value = book.id;
-                el('bookTitle').value = book.title || '';
-                el('bookAuthor').value = book.author || '';
-                el('bookPublisher').value = book.publisher || '';
-                el('bookYear').value = book.year || '';
-                el('bookPages').value = book.pages || '';
-                el('bookGenre').value = book.genre || 'Szépirodalom';
-                el('bookIsbn').value = book.isbn || '';
-                el('bookStatus').value = book.status || 'Elolvasva';
-                el('bookStartDate').value = book.startDate || '';
-                el('bookEndDate').value = book.endDate || '';
-                el('bookCoverUrl').value = book.coverUrl || '';
-                el('bookNotes').value = book.notes || '';
-                el('bookQuotes').value = book.quotes || '';
+                if (el('bookModalTitle')) el('bookModalTitle').textContent = 'Könyv szerkesztése';
+                if (el('bookId')) el('bookId').value = book.id;
+                if (el('bookTitle')) el('bookTitle').value = book.title || '';
+                if (el('bookAuthor')) el('bookAuthor').value = book.author || '';
+                if (el('bookPublisher')) el('bookPublisher').value = book.publisher || '';
+                if (el('bookYear')) el('bookYear').value = book.year || '';
+                if (el('bookPages')) el('bookPages').value = book.pages || '';
+                if (el('bookGenre')) el('bookGenre').value = book.genre || 'Szépirodalom';
+                if (el('bookIsbn')) el('bookIsbn').value = book.isbn || '';
+                if (el('bookStatus')) el('bookStatus').value = book.status || 'Elolvasva';
+                if (el('bookStartDate')) el('bookStartDate').value = book.startDate || '';
+                if (el('bookEndDate')) el('bookEndDate').value = book.endDate || '';
+                if (el('bookCoverUrl')) el('bookCoverUrl').value = book.coverUrl || '';
+                if (el('bookNotes')) el('bookNotes').value = book.notes || '';
+                if (el('bookQuotes')) el('bookQuotes').value = book.quotes || '';
                 setStarRating(book.rating || 0);
-                el('deleteBookBtn').classList.remove('hidden');
+                el('deleteBookBtn')?.classList.remove('hidden');
             } else {
-                el('bookModalTitle').textContent = 'Új könyv rögzítése';
-                el('bookId').value = '';
-                el('bookStatus').value = 'Elolvasva';
+                if (el('bookModalTitle')) el('bookModalTitle').textContent = 'Új könyv rögzítése';
+                if (el('bookId')) el('bookId').value = '';
+                if (el('bookStatus')) el('bookStatus').value = 'Elolvasva';
                 setStarRating(0);
-                el('deleteBookBtn').classList.add('hidden');
+                el('deleteBookBtn')?.classList.add('hidden');
             }
-            el('bookModal').classList.remove('hidden');
+            el('bookModal')?.classList.remove('hidden');
             lucide.createIcons();
         }
 
         function closeBookModal() {
-            el('bookModal').classList.add('hidden');
+            el('bookModal')?.classList.add('hidden');
         }
-
-        el('addBookBtn').addEventListener('click', () => openBookModal(null));
-        el('closeBookModal').addEventListener('click', closeBookModal);
-        el('cancelBookBtn').addEventListener('click', closeBookModal);
-        el('bookModalBackdrop').addEventListener('click', closeBookModal);
-
-        // Könyv mentése
-        el('bookForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!fbUser || !currentUser) return;
-
-            const id = el('bookId').value;
-            const bookData = {
-                title: el('bookTitle').value.trim(),
-                author: el('bookAuthor').value.trim(),
-                publisher: el('bookPublisher').value.trim(),
-                year: el('bookYear').value ? Number(el('bookYear').value) : null,
-                pages: el('bookPages').value ? Number(el('bookPages').value) : 0,
-                genre: el('bookGenre').value,
-                isbn: el('bookIsbn').value.trim(),
-                status: el('bookStatus').value,
-                rating: Number(el('bookRating').value) || 0,
-                startDate: el('bookStartDate').value,
-                endDate: el('bookEndDate').value,
-                coverUrl: el('bookCoverUrl').value.trim(),
-                notes: el('bookNotes').value.trim(),
-                quotes: el('bookQuotes').value.trim(),
-                updatedAt: new Date().toISOString()
-            };
-
-            try {
-                const booksCol = collection(db, 'artifacts', appId, 'public', 'data', 'books');
-                if (id) {
-                    await updateDoc(doc(booksCol, id), bookData);
-                    showToast('A könyv adatai sikeresen frissültek.');
-                } else {
-                    bookData.ownerId = currentUser.id;
-                    bookData.ownerName = currentUser.name;
-                    bookData.createdAt = new Date().toISOString();
-                    await addDoc(booksCol, bookData);
-                    showToast('Új könyv sikeresen rögzítve!');
-                }
-                closeBookModal();
-            } catch (err) {
-                console.error('Mentési hiba:', err);
-                showToast('Hiba történt a mentés során.', 'error');
-            }
-        });
-
-        // Könyv törlése
-        el('deleteBookBtn').addEventListener('click', () => {
-            const id = el('bookId').value;
-            if (!id) return;
-            openConfirm('Könyv törlése', 'Biztosan véglegesen törölni szeretnéd ezt a könyvet a nyilvántartásodból?', async () => {
-                try {
-                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'books', id));
-                    closeBookModal();
-                    showToast('A könyv törölve lett.');
-                } catch (err) {
-                    console.error('Törlési hiba:', err);
-                    showToast('Hiba történt a törlés során.', 'error');
-                }
-            });
-        });
 
         // Könyvek szűrése és megjelenítése
         function renderBooks() {
             if (!currentUser) return;
 
-            const query = el('searchInput').value.trim().toLowerCase();
-            const statusFilter = el('filterStatus').value;
-            const genreFilter = el('filterGenre').value;
-            const ownerFilter = currentUser.role === 'admin' ? el('filterOwner').value : 'mine';
+            const query = (el('searchInput')?.value || '').trim().toLowerCase();
+            const statusFilter = el('filterStatus')?.value || 'all';
+            const genreFilter = el('filterGenre')?.value || 'all';
+            const ownerFilter = currentUser.role === 'admin' ? (el('filterOwner')?.value || 'mine') : 'mine';
 
             // Tulajdonos alapú szűrés
             let userBooks = ownerFilter === 'all'
@@ -881,10 +819,10 @@
                 ? (ratedBooks.reduce((s, b) => s + Number(b.rating), 0) / ratedBooks.length).toFixed(1)
                 : '0.0';
 
-            el('statReadCount').textContent = readBooks.length;
-            el('statTotalPages').textContent = totalPages.toLocaleString('hu-HU');
-            el('statAvgRating').textContent = avgRating;
-            el('statInProgress').textContent = inProgressBooks.length;
+            if (el('statReadCount')) el('statReadCount').textContent = readBooks.length;
+            if (el('statTotalPages')) el('statTotalPages').textContent = totalPages.toLocaleString('hu-HU');
+            if (el('statAvgRating')) el('statAvgRating').textContent = avgRating;
+            if (el('statInProgress')) el('statInProgress').textContent = inProgressBooks.length;
 
             // Keresés és szűrők alkalmazása
             let filtered = userBooks.filter(b => {
@@ -900,13 +838,14 @@
             filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
             const grid = el('booksGrid');
+            if (!grid) return;
             grid.innerHTML = '';
 
             if (filtered.length === 0) {
-                el('emptyBooksState').classList.remove('hidden');
+                el('emptyBooksState')?.classList.remove('hidden');
                 return;
             }
-            el('emptyBooksState').classList.add('hidden');
+            el('emptyBooksState')?.classList.add('hidden');
 
             filtered.forEach(book => {
                 const statusColors = {
@@ -965,18 +904,12 @@
             lucide.createIcons();
         }
 
-        // Szűrők eseménykezelői
-        el('searchInput').addEventListener('input', renderBooks);
-        el('filterStatus').addEventListener('change', renderBooks);
-        el('filterGenre').addEventListener('change', renderBooks);
-        el('filterOwner').addEventListener('change', renderBooks);
-
         // ADMIN: Felhasználók listázása
         function renderUsersTable() {
             const tbody = el('usersTableBody');
             if (!tbody) return;
             tbody.innerHTML = '';
-            el('usersCountBadge').textContent = `${allUsers.length} fiók`;
+            if (el('usersCountBadge')) el('usersCountBadge').textContent = `${allUsers.length} fiók`;
 
             allUsers.forEach(user => {
                 const isSelf = currentUser && user.id === currentUser.id;
@@ -1020,52 +953,174 @@
             lucide.createIcons();
         }
 
-        // ADMIN: Új felhasználó létrehozása
-        el('createUserForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!fbUser) return;
+        // Minden DOM eseménykezelő biztonságos bekötése
+        function bindEvents() {
+            // Bejelentkezés
+            on('fillDemoAdmin', 'click', () => {
+                if (el('loginUsername')) el('loginUsername').value = 'admin';
+                if (el('loginPassword')) el('loginPassword').value = 'admin123';
+            });
 
-            const name = el('newUserName').value.trim();
-            const username = el('newUserUsername').value.trim().toLowerCase();
-            const password = el('newUserPassword').value;
-            const role = el('newUserRole').value;
+            on('loginForm', 'submit', (e) => {
+                e.preventDefault();
+                const username = (el('loginUsername')?.value || '').trim().toLowerCase();
+                const password = el('loginPassword')?.value || '';
+                const encodedPw = btoa(password);
 
-            if (allUsers.some(u => u.username.toLowerCase() === username)) {
-                showToast('Ez a felhasználónév már foglalt!', 'error');
-                return;
-            }
+                const found = allUsers.find(u => u.username.toLowerCase() === username && u.password === encodedPw);
 
-            try {
-                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'app_users'), {
-                    name,
-                    username,
-                    password: btoa(password),
-                    role,
-                    createdAt: new Date().toISOString()
+                if (!found) {
+                    el('loginError')?.classList.remove('hidden');
+                    if (el('loginErrorText')) el('loginErrorText').textContent = 'Hibás felhasználónév vagy jelszó!';
+                    return;
+                }
+
+                el('loginError')?.classList.add('hidden');
+                currentUser = found;
+                enterApp();
+            });
+
+            // Kijelentkezés
+            on('logoutBtn', 'click', () => {
+                currentUser = null;
+                el('loginForm')?.reset();
+                el('mainApp')?.classList.add('hidden');
+                el('loginScreen')?.classList.remove('hidden');
+                showToast('Sikeresen kijelentkeztél.');
+            });
+
+            // Navigáció
+            on('navBooks', 'click', () => switchView('books'));
+            on('navAdmin', 'click', () => switchView('admin'));
+            on('navBooksMobile', 'click', () => switchView('books'));
+            on('navAdminMobile', 'click', () => switchView('admin'));
+
+            // Csillag értékelés gombok
+            document.querySelectorAll('#starRatingInput .star-btn').forEach(btn => {
+                btn.addEventListener('click', () => setStarRating(btn.dataset.val));
+            });
+
+            // Könyv modál gombok
+            on('addBookBtn', 'click', () => openBookModal(null));
+            on('closeBookModal', 'click', closeBookModal);
+            on('cancelBookBtn', 'click', closeBookModal);
+            on('bookModalBackdrop', 'click', closeBookModal);
+
+            // Könyv mentése
+            on('bookForm', 'submit', async (e) => {
+                e.preventDefault();
+                if (!fbUser || !currentUser) return;
+
+                const id = el('bookId')?.value || '';
+                const bookData = {
+                    title: (el('bookTitle')?.value || '').trim(),
+                    author: (el('bookAuthor')?.value || '').trim(),
+                    publisher: (el('bookPublisher')?.value || '').trim(),
+                    year: el('bookYear')?.value ? Number(el('bookYear').value) : null,
+                    pages: el('bookPages')?.value ? Number(el('bookPages').value) : 0,
+                    genre: el('bookGenre')?.value || 'Egyéb',
+                    isbn: (el('bookIsbn')?.value || '').trim(),
+                    status: el('bookStatus')?.value || 'Elolvasva',
+                    rating: Number(el('bookRating')?.value) || 0,
+                    startDate: el('bookStartDate')?.value || '',
+                    endDate: el('bookEndDate')?.value || '',
+                    coverUrl: (el('bookCoverUrl')?.value || '').trim(),
+                    notes: (el('bookNotes')?.value || '').trim(),
+                    quotes: (el('bookQuotes')?.value || '').trim(),
+                    updatedAt: new Date().toISOString()
+                };
+
+                try {
+                    const booksCol = collection(db, 'artifacts', appId, 'public', 'data', 'books');
+                    if (id) {
+                        await updateDoc(doc(booksCol, id), bookData);
+                        showToast('A könyv adatai sikeresen frissültek.');
+                    } else {
+                        bookData.ownerId = currentUser.id;
+                        bookData.ownerName = currentUser.name;
+                        bookData.createdAt = new Date().toISOString();
+                        await addDoc(booksCol, bookData);
+                        showToast('Új könyv sikeresen rögzítve!');
+                    }
+                    closeBookModal();
+                } catch (err) {
+                    console.error('Mentési hiba:', err);
+                    showToast('Hiba történt a mentés során.', 'error');
+                }
+            });
+
+            // Könyv törlése
+            on('deleteBookBtn', 'click', () => {
+                const id = el('bookId')?.value;
+                if (!id) return;
+                openConfirm('Könyv törlése', 'Biztosan véglegesen törölni szeretnéd ezt a könyvet a nyilvántartásodból?', async () => {
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'books', id));
+                        closeBookModal();
+                        showToast('A könyv törölve lett.');
+                    } catch (err) {
+                        console.error('Törlési hiba:', err);
+                        showToast('Hiba történt a törlés során.', 'error');
+                    }
                 });
-                el('createUserForm').reset();
-                showToast(`"${name}" (${username}) fiókja sikeresen létrejött!`);
-            } catch (err) {
-                console.error('Fiók létrehozási hiba:', err);
-                showToast('Hiba történt a fiók létrehozásakor.', 'error');
-            }
-        });
+            });
 
-        // Megerősítő modál gombok
-        el('confirmCancelBtn').addEventListener('click', () => {
-            el('confirmModal').classList.add('hidden');
-            confirmCallback = null;
-        });
-        el('confirmOkBtn').addEventListener('click', async () => {
-            el('confirmModal').classList.add('hidden');
-            if (confirmCallback) {
-                await confirmCallback();
+            // Szűrők eseménykezelői
+            on('searchInput', 'input', renderBooks);
+            on('filterStatus', 'change', renderBooks);
+            on('filterGenre', 'change', renderBooks);
+            on('filterOwner', 'change', renderBooks);
+
+            // ADMIN: Új felhasználó létrehozása
+            on('createUserForm', 'submit', async (e) => {
+                e.preventDefault();
+                if (!fbUser) return;
+
+                const name = (el('newUserName')?.value || '').trim();
+                const username = (el('newUserUsername')?.value || '').trim().toLowerCase();
+                const password = el('newUserPassword')?.value || '';
+                const role = el('newUserRole')?.value || 'user';
+
+                if (allUsers.some(u => u.username.toLowerCase() === username)) {
+                    showToast('Ez a felhasználónév már foglalt!', 'error');
+                    return;
+                }
+
+                try {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'app_users'), {
+                        name,
+                        username,
+                        password: btoa(password),
+                        role,
+                        createdAt: new Date().toISOString()
+                    });
+                    el('createUserForm')?.reset();
+                    showToast(`"${name}" (${username}) fiókja sikeresen létrejött!`);
+                } catch (err) {
+                    console.error('Fiók létrehozási hiba:', err);
+                    showToast('Hiba történt a fiók létrehozásakor.', 'error');
+                }
+            });
+
+            // Megerősítő modál gombok
+            on('confirmCancelBtn', 'click', () => {
+                el('confirmModal')?.classList.add('hidden');
                 confirmCallback = null;
-            }
-        });
+            });
+            on('confirmOkBtn', 'click', async () => {
+                el('confirmModal')?.classList.add('hidden');
+                if (confirmCallback) {
+                    await confirmCallback();
+                    confirmCallback = null;
+                }
+            });
+        }
 
-        // Alkalmazás indítása
-        window.addEventListener('DOMContentLoaded', initApp);
+        // Alkalmazás indítása DOMContentLoaded után
+        window.addEventListener('DOMContentLoaded', () => {
+            bindEvents();
+            initApp();
+        });
     </script>
 </body>
 </html>
