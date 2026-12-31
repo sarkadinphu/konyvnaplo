@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Könyvnapló – Személyes Könyvnyilvántartó</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display a könyves hangulatért -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        parchment: {
+                            50: '#fdfbf7',
+                            100: '#f8f3e9',
+                            200: '#efe5d1',
+                            300: '#e2cfad',
+                        },
+                        walnut: {
+                            700: '#5c4033',
+                            800: '#4a3228',
+                            900: '#35221a',
+                        },
+                        sage: {
+                            600: '#4f6f52',
+                            700: '#3a4d39',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #fdfbf7;
+            color: #292524;
+        }
+        .book-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .book-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px -8px rgba(74, 50, 40, 0.15);
+        }
+        /* Egyedi görgetősáv */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8f3e9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6c5b3;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #bfa68e;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Betöltés jelző -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-parchment-50/90 backdrop-blur-sm z-50 flex flex-col items-center justify-center transition-opacity duration-300">
+        <div class="w-12 h-12 border-4 border-amber-200 border-t-amber-800 rounded-full animate-spin mb-4"></div>
+        <p class="text-walnut-800 font-medium text-lg">Könyvnapló betöltése...</p>
+    </div>
+
+    <!-- Értesítési sáv (Toast) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Bejelentkezési Képernyő -->
+    <div id="loginScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-parchment-100 via-parchment-50 to-amber-50">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-stone-200/80 overflow-hidden">
+            <div class="bg-walnut-800 p-8 text-center relative overflow-hidden">
+                <div class="absolute -right-6 -top-6 opacity-10">
+                    <i data-lucide="book-open" class="w-32 h-32 text-amber-100"></i>
+                </div>
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-amber-100/20 text-amber-100 mb-3 backdrop-blur-sm">
+                    <i data-lucide="library" class="w-8 h-8"></i>
+                </div>
+                <h1 class="font-serif text-3xl font-bold text-amber-50 tracking-wide">Könyvnapló</h1>
+                <p class="text-amber-200/90 text-sm mt-1">Személyes olvasmánynyilvántartó</p>
+            </div>
+
+            <div class="p-8">
+                <form id="loginForm" class="space-y-5">
+                    <div>
+                        <label for="loginUsername" class="block text-sm font-medium text-stone-700 mb-1.5">Felhasználónév</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="loginUsername" required placeholder="Felhasználónév"
+                                class="w-full pl-10 pr-4 py-2.5 bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 focus:border-amber-700 outline-none transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="loginPassword" class="block text-sm font-medium text-stone-700 mb-1.5">Jelszó</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="password" id="loginPassword" required placeholder="••••••••"
+                                class="w-full pl-10 pr-4 py-2.5 bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 focus:border-amber-700 outline-none transition">
+                        </div>
+                    </div>
+
+                    <div id="loginError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                        <span id="loginErrorText">Hibás felhasználónév vagy jelszó!</span>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 bg-walnut-800 hover:bg-walnut-900 text-amber-50 font-semibold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        Bejelentkezés
+                    </button>
+                </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fő Alkalmazás -->
+    <div id="mainApp" class="hidden flex-1 flex flex-col">
+        <!-- Fejléc -->
+        <header class="sticky top-0 z-30 bg-walnut-800 text-amber-50 shadow-md">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <!-- Logo -->
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-amber-100/15 rounded-xl">
+                            <i data-lucide="library" class="w-6 h-6 text-amber-100"></i>
+                        </div>
+                        <span class="font-serif text-xl sm:text-2xl font-bold tracking-wide">Könyvnapló</span>
+                    </div>
+
+                    <!-- Navigációs fülek -->
+                    <nav class="hidden md:flex items-center gap-1">
+                        <button id="navBooks" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2">
+                            <i data-lucide="books" class="w-4 h-4"></i>
+                            Könyveim
+                        </button>
+                        <button id="navAdmin" class="hidden nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                            Admin Panel
+                        </button>
+                    </nav>
+
+                    <!-- Felhasználói profil és kijelentkezés -->
+                    <div class="flex items-center gap-3">
+                        <div class="hidden sm:flex flex-col items-end">
+                            <span id="currentUserName" class="text-sm font-semibold leading-tight">Felhasználó</span>
+                            <span id="currentUserRoleBadge" class="text-[11px] uppercase tracking-wider text-amber-200/90">Tag</span>
+                        </div>
+                        <button id="logoutBtn" title="Kijelentkezés" class="p-2 rounded-lg bg-amber-100/10 hover:bg-red-500/80 text-amber-50 transition flex items-center gap-1.5 text-sm">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Kilépés</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobil navigáció -->
+            <div class="md:hidden border-t border-walnut-700 px-4 py-2 flex gap-2 bg-walnut-900/50">
+                <button id="navBooksMobile" class="flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    Könyveim
+                </button>
+                <button id="navAdminMobile" class="hidden flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    Admin Panel
+                </button>
+            </div>
+        </header>
+
+        <!-- Tartalom -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+            <!-- KÖNYVEIM NÉZET -->
+            <section id="booksView" class="space-y-8">
+                <!-- Statisztikai kártyák -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                            <i data-lucide="book-check" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs sm:text-sm text-stone-500 font-medium">Elolvasott könyvek</p>
+                            <p id="statReadCount" class="text-2xl font-bold text-walnut-900">0</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                            <i data-lucide="file-text" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs sm:text-sm text-stone-500 font-medium">Elolvasott oldalak</p>
+                            <p id="statTotalPages" class="text-2xl font-bold text-walnut-900">0</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-yellow-100 text-yellow-700 flex items-center justify-center shrink-0">
+                            <i data-lucide="star" class="w-6 h-6 fill-current"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs sm:text-sm text-stone-500 font-medium">Átlagos értékelés</p>
+                            <p id="statAvgRating" class="text-2xl font-bold text-walnut-900">0.0</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
+                            <i data-lucide="bookmark" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs sm:text-sm text-stone-500 font-medium">Folyamatban lévő</p>
+                            <p id="statInProgress" class="text-2xl font-bold text-walnut-900">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vezérlőpult: Keresés, szűrők és új könyv gomb -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200/80 shadow-sm space-y-4">
+                    <div class="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+                        <!-- Keresőmező -->
+                        <div class="relative flex-1 max-w-md">
+                            <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="searchInput" placeholder="Keresés cím vagy szerző alapján..."
+                                class="w-full pl-10 pr-4 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 focus:border-amber-700 outline-none text-sm transition">
+                        </div>
+
+                        <!-- Szűrők -->
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <select id="filterStatus" class="px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-700 outline-none">
+                                <option value="all">Minden státusz</option>
+                                <option value="Elolvasva">Elolvasva</option>
+                                <option value="Folyamatban">Folyamatban</option>
+                                <option value="Kívánságlista">Kívánságlista</option>
+                            </select>
+
+                            <select id="filterGenre" class="px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-700 outline-none">
+                                <option value="all">Minden műfaj</option>
+                                <option value="Szépirodalom">Szépirodalom</option>
+                                <option value="Krimi / Thriller">Krimi / Thriller</option>
+                                <option value="Sci-Fi">Sci-Fi</option>
+                                <option value="Fantasy">Fantasy</option>
+                                <option value="Történelem">Történelem</option>
+                                <option value="Életrajz">Életrajz</option>
+                                <option value="Önfejlesztés / Pszichológia">Önfejlesztés / Pszichológia</option>
+                                <option value="Tudomány / Ismeretterjesztő">Tudomány / Ismeretterjesztő</option>
+                                <option value="Romantikus">Romantikus</option>
+                                <option value="Egyéb">Egyéb</option>
+                            </select>
+
+                            <!-- Admin szűrő: csak saját vagy mindenki könyvei -->
+                            <select id="filterOwner" class="hidden px-3.5 py-2.5 bg-amber-50 border border-amber-300 text-amber-900 rounded-xl text-sm font-medium focus:ring-2 focus:ring-amber-700 outline-none">
+                                <option value="mine">Csak a sajátjaim</option>
+                                <option value="all">Minden felhasználóé</option>
+                            </select>
+
+                            <button id="addBookBtn" class="px-5 py-2.5 bg-walnut-800 hover:bg-walnut-900 text-amber-50 font-semibold rounded-xl shadow-sm transition flex items-center gap-2 text-sm ml-auto lg:ml-0">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                Új könyv
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Könyvek kártyás listája -->
+                <div id="booksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    <!-- Ide kerülnek a könyvkártyák -->
+                </div>
+
+                <!-- Üres állapot -->
+                <div id="emptyBooksState" class="hidden text-center py-16 bg-white rounded-2xl border border-dashed border-stone-300">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-parchment-100 text-amber-800 mb-4">
+                        <i data-lucide="book-open" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-serif text-xl font-bold text-walnut-900">Még nincsenek könyvek a polcodon</h3>
+                    <p class="text-stone-500 mt-1 max-w-md mx-auto text-sm">Kattints az „Új könyv” gombra, és rögzítsd az első elolvasott vagy éppen olvasott könyvedet!</p>
+                </div>
+            </section>
+
+            <!-- ADMIN PANEL NÉZET -->
+            <section id="adminView" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-walnut-900">Adminisztrációs Panel</h2>
+                        <p class="text-stone-500 text-sm mt-1">Felhasználói fiókok létrehozása, jogosultságok kezelése és törlése.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Új fiók regisztrálása űrlap -->
+                    <div class="bg-white p-6 rounded-2xl border border-stone-200/80 shadow-sm h-fit">
+                        <h3 class="font-serif text-xl font-bold text-walnut-900 mb-4 flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-5 h-5 text-amber-800"></i>
+                            Új fiók létrehozása
+                        </h3>
+                        <form id="createUserForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700 mb-1">Teljes név</label>
+                                <input type="text" id="newUserName" required placeholder="pl. Kiss Anna"
+                                    class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700 mb-1">Felhasználónév</label>
+                                <input type="text" id="newUserUsername" required placeholder="pl. anna"
+                                    class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700 mb-1">Jelszó</label>
+                                <input type="password" id="newUserPassword" required minlength="4" placeholder="Legalább 4 karakter"
+                                    class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700 mb-1">Jogosultság</label>
+                                <select id="newUserRole" class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                                    <option value="user">Felhasználó</option>
+                                    <option value="admin">Adminisztrátor</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 px-4 bg-sage-600 hover:bg-sage-700 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                                Fiók regisztrálása
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Meglévő fiókok listája -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-stone-200/80 shadow-sm overflow-hidden">
+                        <div class="p-6 border-b border-stone-200 flex items-center justify-between">
+                            <h3 class="font-serif text-xl font-bold text-walnut-900 flex items-center gap-2">
+                                <i data-lucide="users" class="w-5 h-5 text-amber-800"></i>
+                                Regisztrált felhasználók
+                            </h3>
+                            <span id="usersCountBadge" class="px-2.5 py-1 rounded-full bg-parchment-100 text-walnut-800 text-xs font-semibold">0 fiók</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-parchment-50 text-stone-600 text-xs uppercase tracking-wider border-b border-stone-200">
+                                        <th class="px-6 py-3.5 font-semibold">Név</th>
+                                        <th class="px-6 py-3.5 font-semibold">Felhasználónév</th>
+                                        <th class="px-6 py-3.5 font-semibold">Jogosultság</th>
+                                        <th class="px-6 py-3.5 font-semibold text-right">Művelet</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody" class="divide-y divide-stone-100 text-sm">
+                                    <!-- Ide kerülnek a felhasználók -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Lábléc -->
+        <footer class="py-6 text-center text-stone-500 text-xs border-t border-stone-200/60 bg-parchment-100/50">
+            <p>Könyvnapló &copy; 2026 – Minden elolvasott történet számít.</p>
+        </footer>
+    </div>
+
+    <!-- KÖNYV HOZZÁADÁSA / SZERKESZTÉSE MODÁL -->
+    <div id="bookModal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+        <div class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm" id="bookModalBackdrop"></div>
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-stone-200 overflow-hidden my-8">
+                <!-- Fejléc -->
+                <div class="bg-walnut-800 px-6 py-4 flex items-center justify-between text-amber-50">
+                    <h3 id="bookModalTitle" class="font-serif text-xl font-bold">Új könyv rögzítése</h3>
+                    <button type="button" id="closeBookModal" class="p-1.5 rounded-lg hover:bg-amber-100/20 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Űrlap -->
+                <form id="bookForm" class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                    <input type="hidden" id="bookId">
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Könyv címe *</label>
+                            <input type="text" id="bookTitle" required placeholder="pl. A Pál utcai fiúk"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Szerző *</label>
+                            <input type="text" id="bookAuthor" required placeholder="pl. Molnár Ferenc"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Kiadó</label>
+                            <input type="text" id="bookPublisher" placeholder="pl. Móra Könyvkiadó"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Kiadás éve</label>
+                            <input type="number" id="bookYear" min="1000" max="2100" placeholder="pl. 2020"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Oldalszám</label>
+                            <input type="number" id="bookPages" min="1" placeholder="pl. 240"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Műfaj</label>
+                            <select id="bookGenre" class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                                <option value="Szépirodalom">Szépirodalom</option>
+                                <option value="Krimi / Thriller">Krimi / Thriller</option>
+                                <option value="Sci-Fi">Sci-Fi</option>
+                                <option value="Fantasy">Fantasy</option>
+                                <option value="Történelem">Történelem</option>
+                                <option value="Életrajz">Életrajz</option>
+                                <option value="Önfejlesztés / Pszichológia">Önfejlesztés / Pszichológia</option>
+                                <option value="Tudomány / Ismeretterjesztő">Tudomány / Ismeretterjesztő</option>
+                                <option value="Romantikus">Romantikus</option>
+                                <option value="Egyéb">Egyéb</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">ISBN szám</label>
+                            <input type="text" id="bookIsbn" placeholder="pl. 978-963-11-..."
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Státusz</label>
+                            <select id="bookStatus" class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                                <option value="Elolvasva">Elolvasva</option>
+                                <option value="Folyamatban">Folyamatban</option>
+                                <option value="Kívánságlista">Kívánságlista</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Értékelés (1–5 csillag)</label>
+                            <div class="flex items-center gap-1 pt-1" id="starRatingInput">
+                                <button type="button" data-val="1" class="star-btn p-1 text-stone-300 hover:scale-110 transition"><i data-lucide="star" class="w-6 h-6 fill-current"></i></button>
+                                <button type="button" data-val="2" class="star-btn p-1 text-stone-300 hover:scale-110 transition"><i data-lucide="star" class="w-6 h-6 fill-current"></i></button>
+                                <button type="button" data-val="3" class="star-btn p-1 text-stone-300 hover:scale-110 transition"><i data-lucide="star" class="w-6 h-6 fill-current"></i></button>
+                                <button type="button" data-val="4" class="star-btn p-1 text-stone-300 hover:scale-110 transition"><i data-lucide="star" class="w-6 h-6 fill-current"></i></button>
+                                <button type="button" data-val="5" class="star-btn p-1 text-stone-300 hover:scale-110 transition"><i data-lucide="star" class="w-6 h-6 fill-current"></i></button>
+                                <span id="ratingText" class="ml-2 text-sm font-medium text-stone-500">Nincs értékelve</span>
+                            </div>
+                            <input type="hidden" id="bookRating" value="0">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Olvasás kezdete</label>
+                            <input type="date" id="bookStartDate"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Olvasás befejezése</label>
+                            <input type="date" id="bookEndDate"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Borítókép URL (opcionális)</label>
+                            <input type="url" id="bookCoverUrl" placeholder="https://pelda.hu/borito.jpg"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Rövid összefoglaló / Saját jegyzetek / Vélemény</label>
+                            <textarea id="bookNotes" rows="3" placeholder="Írd le a gondolataidat, véleményedet a könyvről..."
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm resize-y"></textarea>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Kedvenc idézetek</label>
+                            <textarea id="bookQuotes" rows="2" placeholder="„Idézet a könyvből...”"
+                                class="w-full px-3.5 py-2.5 bg-parchment-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-700 outline-none text-sm italic resize-y"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Gombok -->
+                    <div class="pt-4 border-t border-stone-200 flex items-center justify-between gap-3">
+                        <button type="button" id="deleteBookBtn" class="hidden px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-sm transition flex items-center gap-1.5">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            Törlés
+                        </button>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <button type="button" id="cancelBookBtn" class="px-5 py-2.5 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 font-medium text-sm transition">
+                                Mégse
+                            </button>
+                            <button type="submit" class="px-6 py-2.5 rounded-xl bg-walnut-800 hover:bg-walnut-900 text-amber-50 font-semibold text-sm shadow-sm transition flex items-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                Mentés
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MEGERŐSÍTŐ MODÁL (alert/confirm helyett) -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm"></div>
+        <div class="relative bg-white rounded-2xl shadow-xl border border-stone-200 max-w-sm w-full p-6 space-y-4">
+            <div class="flex items-center gap-3 text-red-700">
+                <div class="p-2 bg-red-100 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h4 id="confirmTitle" class="font-serif text-lg font-bold text-stone-900">Biztosan törlöd?</h4>
+            </div>
+            <p id="confirmMessage" class="text-sm text-stone-600">Ez a művelet nem vonható vissza.</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 text-sm font-medium transition">Mégse</button>
+                <button type="button" id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition">Törlés</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK és Alkalmazás Logika -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Globális állapot
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'konyvnaplo-app';
+        let db = null;
+        let auth = null;
+        let fbUser = null;
+        let currentUser = null; // Alkalmazáson belüli felhasználó ({ id, username, name, role })
+        let allUsers = [];
+        let allBooks = [];
+        let confirmCallback = null;
+
+        // UI elemek gyorselérése
+        const el = (id) => document.getElementById(id);
+
+        // Értesítés megjelenítése (Toast)
+        function showToast(message, type = 'success') {
+            const container = el('toastContainer');
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-red-800 text-white border-red-900'
+                : 'bg-walnut-800 text-amber-50 border-walnut-900';
+            const icon = type === 'error' ? 'alert-circle' : 'check-circle';
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transform translate-y-2 opacity-0 transition-all duration-300 ${colors}`;
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Megerősítő modál megnyitása
+        function openConfirm(title, message, onConfirm) {
+            el('confirmTitle').textContent = title;
+            el('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            el('confirmModal').classList.remove('hidden');
+        }
+
+        // Firebase inicializálása és alapértelmezett Admin fiók létrehozása
+        async function initApp() {
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Hitelesítés (custom token vagy anonim)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    fbUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    fbUser = cred.user;
+                }
+
+                if (!fbUser) return;
+
+                // Alapértelmezett admin fiók ellenőrzése / létrehozása
+                const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'app_users');
+                const snap = await getDocs(usersCol);
+                if (snap.empty) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'app_users', 'default-admin'), {
+                        username: 'admin',
+                        password: btoa('admin123'),
+                        name: 'Fő Adminisztrátor',
+                        role: 'admin',
+                        createdAt: new Date().toISOString()
+                    });
+                }
+
+                // Valós idejű figyelők elindítása
+                startListeners();
+
+                // Betöltő elrejtése, bejelentkezés megjelenítése
+                el('loadingOverlay').classList.add('opacity-0', 'pointer-events-none');
+                el('loginScreen').classList.remove('hidden');
+                lucide.createIcons();
+
+            } catch (err) {
+                console.error('Inicializálási hiba:', err);
+                el('loadingOverlay').innerHTML = `
+                    <div class="text-center p-6 max-w-md bg-white rounded-2xl shadow-lg border border-red-200">
+                        <p class="text-red-700 font-bold mb-2">Hiba történt az adatbázis elérésekor</p>
+                        <p class="text-stone-600 text-sm">Kérjük, frissítsd az oldalt és próbáld újra.</p>
+                    </div>`;
+            }
+        }
+
+        function startListeners() {
+            if (!fbUser) return;
+
+            // Felhasználók figyelése
+            const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'app_users');
+            onSnapshot(usersCol, (snapshot) => {
+                allUsers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderUsersTable();
+            }, (err) => console.error('Felhasználók lekérési hiba:', err));
+
+            // Könyvek figyelése
+            const booksCol = collection(db, 'artifacts', appId, 'public', 'data', 'books');
+            onSnapshot(booksCol, (snapshot) => {
+                allBooks = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                if (currentUser) {
+                    renderBooks();
+                }
+            }, (err) => console.error('Könyvek lekérési hiba:', err));
+        }
+
+        // Bejelentkezés
+        el('fillDemoAdmin').addEventListener('click', () => {
+            el('loginUsername').value = 'admin';
+            el('loginPassword').value = 'admin123';
+        });
+
+        el('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = el('loginUsername').value.trim().toLowerCase();
+            const password = el('loginPassword').value;
+            const encodedPw = btoa(password);
+
+            const found = allUsers.find(u => u.username.toLowerCase() === username && u.password === encodedPw);
+
+            if (!found) {
+                el('loginError').classList.remove('hidden');
+                el('loginErrorText').textContent = 'Hibás felhasználónév vagy jelszó!';
+                return;
+            }
+
+            el('loginError').classList.add('hidden');
+            currentUser = found;
+            enterApp();
+        });
+
+        function enterApp() {
+            el('loginScreen').classList.add('hidden');
+            el('mainApp').classList.remove('hidden');
+            el('currentUserName').textContent = currentUser.name;
+            el('currentUserRoleBadge').textContent = currentUser.role === 'admin' ? 'Adminisztrátor' : 'Felhasználó';
+
+            // Admin gombok láthatósága
+            const isAdmin = currentUser.role === 'admin';
+            el('navAdmin').classList.toggle('hidden', !isAdmin);
+            el('navAdminMobile').classList.toggle('hidden', !isAdmin);
+            el('filterOwner').classList.toggle('hidden', !isAdmin);
+
+            switchView('books');
+            renderBooks();
+            lucide.createIcons();
+            showToast(`Üdvözöllek, ${currentUser.name}!`);
+        }
+
+        // Kijelentkezés
+        el('logoutBtn').addEventListener('click', () => {
+            currentUser = null;
+            el('loginForm').reset();
+            el('mainApp').classList.add('hidden');
+            el('loginScreen').classList.remove('hidden');
+            showToast('Sikeresen kijelentkeztél.');
+        });
+
+        // Nézetváltás (Könyveim / Admin Panel)
+        function switchView(view) {
+            const isBooks = view === 'books';
+            el('booksView').classList.toggle('hidden', !isBooks);
+            el('adminView').classList.toggle('hidden', isBooks);
+
+            // Asztali navigáció stílus
+            el('navBooks').className = isBooks
+                ? 'nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2'
+                : 'nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2';
+            el('navAdmin').className = (currentUser?.role === 'admin' ? '' : 'hidden ') + (!isBooks
+                ? 'nav-btn px-4 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white transition flex items-center gap-2'
+                : 'nav-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-100/80 hover:bg-amber-100/10 hover:text-white transition flex items-center gap-2');
+
+            // Mobil navigáció stílus
+            el('navBooksMobile').className = isBooks
+                ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5'
+                : 'flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5';
+            el('navAdminMobile').className = (currentUser?.role === 'admin' ? '' : 'hidden ') + (!isBooks
+                ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-amber-100/20 text-white flex items-center justify-center gap-1.5'
+                : 'flex-1 py-2 rounded-lg text-sm font-medium text-amber-100/80 flex items-center justify-center gap-1.5');
+        }
+
+        el('navBooks').addEventListener('click', () => switchView('books'));
+        el('navAdmin').addEventListener('click', () => switchView('admin'));
+        el('navBooksMobile').addEventListener('click', () => switchView('books'));
+        el('navAdminMobile').addEventListener('click', () => switchView('admin'));
+
+        // Csillag értékelés kezelése a modálban
+        function setStarRating(val) {
+            const num = Number(val) || 0;
+            el('bookRating').value = num;
+            document.querySelectorAll('#starRatingInput .star-btn').forEach(btn => {
+                const bVal = Number(btn.dataset.val);
+                if (bVal <= num) {
+                    btn.classList.remove('text-stone-300');
+                    btn.classList.add('text-amber-500');
+                } else {
+                    btn.classList.add('text-stone-300');
+                    btn.classList.remove('text-amber-500');
+                }
+            });
+            el('ratingText').textContent = num > 0 ? `${num} / 5 csillag` : 'Nincs értékelve';
+        }
+
+        document.querySelectorAll('#starRatingInput .star-btn').forEach(btn => {
+            btn.addEventListener('click', () => setStarRating(btn.dataset.val));
+        });
+
+        // Könyv modál megnyitása (új vagy szerkesztés)
+        function openBookModal(book = null) {
+            el('bookForm').reset();
+            if (book) {
+                el('bookModalTitle').textContent = 'Könyv szerkesztése';
+                el('bookId').value = book.id;
+                el('bookTitle').value = book.title || '';
+                el('bookAuthor').value = book.author || '';
+                el('bookPublisher').value = book.publisher || '';
+                el('bookYear').value = book.year || '';
+                el('bookPages').value = book.pages || '';
+                el('bookGenre').value = book.genre || 'Szépirodalom';
+                el('bookIsbn').value = book.isbn || '';
+                el('bookStatus').value = book.status || 'Elolvasva';
+                el('bookStartDate').value = book.startDate || '';
+                el('bookEndDate').value = book.endDate || '';
+                el('bookCoverUrl').value = book.coverUrl || '';
+                el('bookNotes').value = book.notes || '';
+                el('bookQuotes').value = book.quotes || '';
+                setStarRating(book.rating || 0);
+                el('deleteBookBtn').classList.remove('hidden');
+            } else {
+                el('bookModalTitle').textContent = 'Új könyv rögzítése';
+                el('bookId').value = '';
+                el('bookStatus').value = 'Elolvasva';
+                setStarRating(0);
+                el('deleteBookBtn').classList.add('hidden');
+            }
+            el('bookModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeBookModal() {
+            el('bookModal').classList.add('hidden');
+        }
+
+        el('addBookBtn').addEventListener('click', () => openBookModal(null));
+        el('closeBookModal').addEventListener('click', closeBookModal);
+        el('cancelBookBtn').addEventListener('click', closeBookModal);
+        el('bookModalBackdrop').addEventListener('click', closeBookModal);
+
+        // Könyv mentése
+        el('bookForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!fbUser || !currentUser) return;
+
+            const id = el('bookId').value;
+            const bookData = {
+                title: el('bookTitle').value.trim(),
+                author: el('bookAuthor').value.trim(),
+                publisher: el('bookPublisher').value.trim(),
+                year: el('bookYear').value ? Number(el('bookYear').value) : null,
+                pages: el('bookPages').value ? Number(el('bookPages').value) : 0,
+                genre: el('bookGenre').value,
+                isbn: el('bookIsbn').value.trim(),
+                status: el('bookStatus').value,
+                rating: Number(el('bookRating').value) || 0,
+                startDate: el('bookStartDate').value,
+                endDate: el('bookEndDate').value,
+                coverUrl: el('bookCoverUrl').value.trim(),
+                notes: el('bookNotes').value.trim(),
+                quotes: el('bookQuotes').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            try {
+                const booksCol = collection(db, 'artifacts', appId, 'public', 'data', 'books');
+                if (id) {
+                    await updateDoc(doc(booksCol, id), bookData);
+                    showToast('A könyv adatai sikeresen frissültek.');
+                } else {
+                    bookData.ownerId = currentUser.id;
+                    bookData.ownerName = currentUser.name;
+                    bookData.createdAt = new Date().toISOString();
+                    await addDoc(booksCol, bookData);
+                    showToast('Új könyv sikeresen rögzítve!');
+                }
+                closeBookModal();
+            } catch (err) {
+                console.error('Mentési hiba:', err);
+                showToast('Hiba történt a mentés során.', 'error');
+            }
+        });
+
+        // Könyv törlése
+        el('deleteBookBtn').addEventListener('click', () => {
+            const id = el('bookId').value;
+            if (!id) return;
+            openConfirm('Könyv törlése', 'Biztosan véglegesen törölni szeretnéd ezt a könyvet a nyilvántartásodból?', async () => {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'books', id));
+                    closeBookModal();
+                    showToast('A könyv törölve lett.');
+                } catch (err) {
+                    console.error('Törlési hiba:', err);
+                    showToast('Hiba történt a törlés során.', 'error');
+                }
+            });
+        });
+
+        // Könyvek szűrése és megjelenítése
+        function renderBooks() {
+            if (!currentUser) return;
+
+            const query = el('searchInput').value.trim().toLowerCase();
+            const statusFilter = el('filterStatus').value;
+            const genreFilter = el('filterGenre').value;
+            const ownerFilter = currentUser.role === 'admin' ? el('filterOwner').value : 'mine';
+
+            // Tulajdonos alapú szűrés
+            let userBooks = ownerFilter === 'all'
+                ? [...allBooks]
+                : allBooks.filter(b => b.ownerId === currentUser.id);
+
+            // Statisztikák frissítése a kiválasztott halmaz alapján
+            const readBooks = userBooks.filter(b => b.status === 'Elolvasva');
+            const inProgressBooks = userBooks.filter(b => b.status === 'Folyamatban');
+            const totalPages = readBooks.reduce((sum, b) => sum + (Number(b.pages) || 0), 0);
+            const ratedBooks = userBooks.filter(b => Number(b.rating) > 0);
+            const avgRating = ratedBooks.length > 0
+                ? (ratedBooks.reduce((s, b) => s + Number(b.rating), 0) / ratedBooks.length).toFixed(1)
+                : '0.0';
+
+            el('statReadCount').textContent = readBooks.length;
+            el('statTotalPages').textContent = totalPages.toLocaleString('hu-HU');
+            el('statAvgRating').textContent = avgRating;
+            el('statInProgress').textContent = inProgressBooks.length;
+
+            // Keresés és szűrők alkalmazása
+            let filtered = userBooks.filter(b => {
+                const matchQuery = !query ||
+                    (b.title || '').toLowerCase().includes(query) ||
+                    (b.author || '').toLowerCase().includes(query);
+                const matchStatus = statusFilter === 'all' || b.status === statusFilter;
+                const matchGenre = genreFilter === 'all' || b.genre === genreFilter;
+                return matchQuery && matchStatus && matchGenre;
+            });
+
+            // Rendezés: legújabb elöl
+            filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+            const grid = el('booksGrid');
+            grid.innerHTML = '';
+
+            if (filtered.length === 0) {
+                el('emptyBooksState').classList.remove('hidden');
+                return;
+            }
+            el('emptyBooksState').classList.add('hidden');
+
+            filtered.forEach(book => {
+                const statusColors = {
+                    'Elolvasva': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                    'Folyamatban': 'bg-sky-100 text-sky-800 border-sky-200',
+                    'Kívánságlista': 'bg-amber-100 text-amber-800 border-amber-200'
+                };
+                const badgeClass = statusColors[book.status] || 'bg-stone-100 text-stone-700';
+
+                // Csillagok HTML
+                let starsHtml = '';
+                for (let i = 1; i <= 5; i++) {
+                    const cls = i <= (book.rating || 0) ? 'text-amber-500 fill-current' : 'text-stone-300';
+                    starsHtml += `<i data-lucide="star" class="w-3.5 h-3.5 ${cls}"></i>`;
+                }
+
+                // Borító vagy helyettesítő
+                const coverHtml = book.coverUrl
+                    ? `<img src="${book.coverUrl}" alt="${book.title}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                       <div class="hidden w-full h-full flex-col items-center justify-center bg-gradient-to-br from-parchment-200 to-amber-100 text-walnut-700 p-4 text-center">
+                           <i data-lucide="book-open" class="w-10 h-10 mb-2 opacity-60"></i>
+                           <span class="font-serif font-bold text-sm line-clamp-2">${book.title}</span>
+                       </div>`
+                    : `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-parchment-200 to-amber-100 text-walnut-700 p-4 text-center">
+                           <i data-lucide="book-open" class="w-10 h-10 mb-2 opacity-60"></i>
+                           <span class="font-serif font-bold text-sm line-clamp-2">${book.title}</span>
+                       </div>`;
+
+                const card = document.createElement('article');
+                card.className = 'book-card bg-white rounded-2xl border border-stone-200/80 shadow-sm overflow-hidden flex flex-col cursor-pointer';
+                card.innerHTML = `
+                    <div class="relative h-52 bg-parchment-100 overflow-hidden">
+                        ${coverHtml}
+                        <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-semibold border shadow-sm ${badgeClass}">
+                            ${book.status || 'Elolvasva'}
+                        </span>
+                    </div>
+                    <div class="p-4 flex-1 flex flex-col">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-800 truncate">${book.genre || 'Könyv'}</span>
+                            <div class="flex items-center gap-0.5 shrink-0">${starsHtml}</div>
+                        </div>
+                        <h3 class="font-serif font-bold text-lg text-walnut-900 leading-snug line-clamp-1">${book.title}</h3>
+                        <p class="text-sm text-stone-600 mb-3 line-clamp-1">${book.author}</p>
+                        ${ownerFilter === 'all' && book.ownerName ? `<p class="text-xs text-stone-400 mb-2 flex items-center gap-1"><i data-lucide="user" class="w-3 h-3"></i> ${book.ownerName}</p>` : ''}
+                        <div class="mt-auto pt-3 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
+                            <span>${book.pages ? `${book.pages} oldal` : '—'}</span>
+                            <span>${book.year || '—'}</span>
+                        </div>
+                    </div>
+                `;
+                card.addEventListener('click', () => openBookModal(book));
+                grid.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Szűrők eseménykezelői
+        el('searchInput').addEventListener('input', renderBooks);
+        el('filterStatus').addEventListener('change', renderBooks);
+        el('filterGenre').addEventListener('change', renderBooks);
+        el('filterOwner').addEventListener('change', renderBooks);
+
+        // ADMIN: Felhasználók listázása
+        function renderUsersTable() {
+            const tbody = el('usersTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            el('usersCountBadge').textContent = `${allUsers.length} fiók`;
+
+            allUsers.forEach(user => {
+                const isSelf = currentUser && user.id === currentUser.id;
+                const roleBadge = user.role === 'admin'
+                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">Admin</span>'
+                    : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-700 border border-stone-200">Felhasználó</span>';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-parchment-50/70 transition';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-stone-900">${user.name}</td>
+                    <td class="px-6 py-4 font-mono text-stone-600 text-xs">${user.username}</td>
+                    <td class="px-6 py-4">${roleBadge}</td>
+                    <td class="px-6 py-4 text-right">
+                        ${isSelf
+                            ? '<span class="text-xs text-stone-400 italic">Jelenlegi fiók</span>'
+                            : `<button data-id="${user.id}" class="delete-user-btn px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition inline-flex items-center gap-1">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Törlés
+                               </button>`
+                        }
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.querySelectorAll('.delete-user-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const userId = btn.dataset.id;
+                    openConfirm('Felhasználó törlése', 'Biztosan törölni szeretnéd ezt a felhasználói fiókot? A felhasználó könyvei megmaradnak az adatbázisban.', async () => {
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'app_users', userId));
+                            showToast('A felhasználói fiók törölve lett.');
+                        } catch (err) {
+                            console.error('Felhasználó törlési hiba:', err);
+                            showToast('Hiba történt a fiók törlésekor.', 'error');
+                        }
+                    });
+                });
+            });
+
+            lucide.createIcons();
+        }
+
+        // ADMIN: Új felhasználó létrehozása
+        el('createUserForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!fbUser) return;
+
+            const name = el('newUserName').value.trim();
+            const username = el('newUserUsername').value.trim().toLowerCase();
+            const password = el('newUserPassword').value;
+            const role = el('newUserRole').value;
+
+            if (allUsers.some(u => u.username.toLowerCase() === username)) {
+                showToast('Ez a felhasználónév már foglalt!', 'error');
+                return;
+            }
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'app_users'), {
+                    name,
+                    username,
+                    password: btoa(password),
+                    role,
+                    createdAt: new Date().toISOString()
+                });
+                el('createUserForm').reset();
+                showToast(`"${name}" (${username}) fiókja sikeresen létrejött!`);
+            } catch (err) {
+                console.error('Fiók létrehozási hiba:', err);
+                showToast('Hiba történt a fiók létrehozásakor.', 'error');
+            }
+        });
+
+        // Megerősítő modál gombok
+        el('confirmCancelBtn').addEventListener('click', () => {
+            el('confirmModal').classList.add('hidden');
+            confirmCallback = null;
+        });
+        el('confirmOkBtn').addEventListener('click', async () => {
+            el('confirmModal').classList.add('hidden');
+            if (confirmCallback) {
+                await confirmCallback();
+                confirmCallback = null;
+            }
+        });
+
+        // Alkalmazás indítása
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
